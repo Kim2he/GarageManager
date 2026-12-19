@@ -1,0 +1,1 @@
+ZXing core 3.5.3 (ZXing authors), tess-two 9.1.0 (tess-two contributors), Tesseract OCR and English trained data (Google and Tesseract contributors): Apache License 2.0; see Apache-2.0.txt. Offline recognition is assistive only.

@@ -1,0 +1,11 @@
+package cn.garage.jishou;
+import java.io.*;import java.util.*;import java.util.zip.*;import org.json.*;
+class Archive {
+ final File dir;final List<File> created=new ArrayList<>();
+ Archive(File d){dir=d;}
+ static void transfer(InputStream in,OutputStream out,int max)throws IOException{byte[] buf=new byte[32768];int n;while((n=in.read(buf))!=-1){if((max-=n)<0)throw new IOException();out.write(buf,0,n);}}
+ static List<JSONArray> photos(JSONArray rows)throws Exception{List<JSONArray> result=new ArrayList<>();for(int i=0;i<rows.length();i++){JSONObject r=rows.getJSONObject(i);if(!r.has("photos"))continue;JSONArray p=r.getJSONArray("photos");if(p.length()>9)throw new IOException();for(int j=0;j<p.length();j++)if(!p.getString(j).matches("[a-f0-9-]{36}\\.jpg"))throw new IOException();result.add(p);}return result;}
+ void write(OutputStream out,JSONArray rows)throws Exception{try(ZipOutputStream z=new ZipOutputStream(out)){z.setLevel(1);z.putNextEntry(new ZipEntry("ledger.json"));byte[] data=new JSONObject().put("garageV1",rows).toString().getBytes("UTF-8");if(data.length>16000000)throw new IOException();z.write(data);z.closeEntry();for(JSONArray p:photos(rows))for(int j=0;j<p.length();j++){String n=p.getString(j);z.putNextEntry(new ZipEntry(n));try(InputStream f=new FileInputStream(new File(dir,n))){transfer(f,z,16000000);}z.closeEntry();}}}
+ JSONArray read(InputStream in)throws Exception{BufferedInputStream b=new BufferedInputStream(in);b.mark(2);boolean zip=b.read()=='P';b.reset();ZipInputStream z=zip?new ZipInputStream(b):null;if(zip&&!z.getNextEntry().getName().equals("ledger.json"))throw new IOException();ByteArrayOutputStream buf=new ByteArrayOutputStream();transfer(zip?z:b,buf,16000000);JSONArray rows=new JSONObject(buf.toString("UTF-8")).getJSONArray("garageV1");for(JSONArray p:photos(rows))for(int j=0;j<p.length();j++){if(!zip||!z.getNextEntry().getName().equals(p.getString(j))||dir.getUsableSpace()<32000000)throw new IOException();File dst=new File(dir,UUID.randomUUID()+".jpg");created.add(dst);try(OutputStream out=new FileOutputStream(dst)){transfer(z,out,16000000);}try(InputStream f=new FileInputStream(dst)){if(f.read()!=255||f.read()!=216)throw new IOException();}p.put(j,dst.getName());}if(zip)z.close();return rows;}
+ void discard(){for(File f:created)f.delete();}
+}
